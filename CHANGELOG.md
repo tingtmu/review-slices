@@ -3,6 +3,17 @@
 Each release of the review-slices skill, newest first. Each is tagged `vX.Y.Z`; from 0.9.2 on, each also has a
 GitHub Release with the same notes.
 
+## 0.17.2 (2026-12-04)
+
+`run-suite` hashes the tree before it reads the suite from REVIEW.md. An edit to REVIEW.md after the hash now
+counts as a change during the run, so no stamp is written for a suite that did not run. It also removes
+`PYTEST_ADDOPTS` and `PYTEST_PLUGINS` from the environment the suite's commands run in, and names on stderr the
+ones it cleared, never their values. Before this, an option or plugin set in the caller's shell could narrow or
+skip tests while the stamp still named the full tree. A repo that wants such options writes them into its test
+line or its pytest config, which the stamp covers. The Spec brief also asks whether a change that must keep
+existing behaviour (a port, refactor or migration) was compared with that behaviour, not only with tests written
+or edited alongside it.
+
 ## 0.17.1 (2026-11-20)
 
 SKILL.md calls for running the suite's lint and type-check lines before committing, keeping pre-commit hooks
