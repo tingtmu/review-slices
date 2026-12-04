@@ -24,6 +24,9 @@ import time
 
 VERSION = "0.17.1"
 STAMP_KEEP = 50
+# Inherited from the caller's shell, these would change what the suite's pytest lines run (narrow or skip tests)
+# without changing the tree the stamp names; a repo that wants such options writes them into its test line or config.
+CLEARED_ENV = ("PYTEST_ADDOPTS", "PYTEST_PLUGINS")
 
 
 def write_stamp(guard, tree, seconds, times=()):
@@ -51,8 +54,10 @@ def write_stamp(guard, tree, seconds, times=()):
 
 
 def run(guard, _args):
-    """Run each check of the suite listed in the working copy's REVIEW.md, which is part of the tree it stamps."""
+    """Run each check of the suite listed in the working copy's REVIEW.md, which is part of the tree it stamps. The
+    tree is hashed before REVIEW.md is read, so an edit in between changes the tree and no stamp is written."""
     root = guard.git("rev-parse", "--show-toplevel")
+    before = guard.worktree_tree(root)
     config = guard.read_config(root)
     if not config["tests"]:
         raise guard.GuardError("REVIEW.md's review-slices block names no test command")
@@ -67,11 +72,16 @@ def run(guard, _args):
     if untracked:
         print("note: the stamp includes these untracked files; commit them all, or run again without them:\n  "
               + "\n  ".join(untracked[:10]), file=sys.stderr)
-    before, started, times = guard.worktree_tree(root), time.monotonic(), []
+    cleared = [name for name in CLEARED_ENV if name in os.environ]
+    if cleared:
+        print("run-suite: cleared %s from the environment; the suite runs as REVIEW.md writes it" % ", ".join(cleared),
+              file=sys.stderr)
+    env = {key: value for key, value in os.environ.items() if key not in CLEARED_ENV}
+    started, times = time.monotonic(), []
     for number, command in enumerate(config["tests"], 1):
         print("run-suite: [%d/%d] %s" % (number, len(config["tests"]), command), flush=True)
         began = time.monotonic()
-        code = subprocess.run(command, shell=True, cwd=root, check=False).returncode
+        code = subprocess.run(command, shell=True, cwd=root, env=env, check=False).returncode
         times = times + [time.monotonic() - began]
         print("run-suite: [%d/%d] exit %d after %.0fs" % (number, len(config["tests"]), code, times[-1]), flush=True)
         if code != 0:

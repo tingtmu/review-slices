@@ -143,8 +143,8 @@ class Repo:
         self.git("push", "-q", "origin", "main")
         self.git("config", "core.hooksPath", ".githooks")
 
-    def run_suite(self):
-        return self.guard("run-suite")
+    def run_suite(self, env=None):
+        return self.guard("run-suite", env=env)
 
     def try_push(self, *args, env=None):
         """Push, returning the finished process; never raises."""

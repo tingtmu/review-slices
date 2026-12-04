@@ -127,6 +127,40 @@ class RunSuiteTest(unittest.TestCase):
         repo = Repo(self, rules=RULES.replace("test: true", "test: false\ntest: true"))
         self.assertNotEqual(repo.run_suite().returncode, 0)
 
+    def test_an_inherited_pytest_option_does_not_reach_the_suite(self):  # seqslab parallel-run-suite 3.1
+        repo = Repo(self, rules=RULES.replace("test: true", 'test: test -z "$PYTEST_ADDOPTS$PYTEST_PLUGINS"'))
+        done = repo.run_suite(env={"PYTEST_ADDOPTS": "-k nothing", "PYTEST_PLUGINS": "narrowing"})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("cleared PYTEST_ADDOPTS, PYTEST_PLUGINS from the environment", done.stderr)
+        self.assertNotIn("-k nothing", done.stderr)
+        with open(self.stamp_file(repo), encoding="utf-8") as handle:
+            self.assertIn(repo.out("rev-parse", "HEAD^{tree}"), handle.read())
+
+    def test_a_rules_edit_after_the_hash_writes_no_stamp(self):  # seqslab parallel-run-suite 3.1
+        repo = Repo(self)
+        # In its own process: the guard's git calls use the cwd and environment, which must be the throwaway repo's.
+        script = (
+            "import sys, types, importlib.util\n"
+            "def load(name, path):\n"
+            "    spec = importlib.util.spec_from_file_location(name, path)\n"
+            "    module = importlib.util.module_from_spec(spec)\n"
+            "    spec.loader.exec_module(module)\n"
+            "    return module\n"
+            "guard = types.SimpleNamespace(**vars(load('review_slices', sys.argv[1])))\n"
+            "read_config = guard.read_config\n"
+            "def edited_meanwhile(root):\n"
+            "    with open('REVIEW.md', 'a', encoding='utf-8') as handle:\n"
+            "        handle.write('A line someone added while the suite was being read.\\n')\n"
+            "    return read_config(root)\n"
+            "guard.read_config = edited_meanwhile\n"
+            "sys.exit(load('run_suite', sys.argv[2]).run(guard, None))\n")
+        done = subprocess.run((sys.executable, "-I", "-c", script, GUARD, SUITE), check=False, cwd=repo.path,
+                              capture_output=True, text=True, env=ENV)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("changed during the run", done.stderr)
+        self.assertIn("REVIEW.md", done.stderr)
+        self.assertFalse(os.path.exists(self.stamp_file(repo)))
+
 
 if __name__ == "__main__":
     unittest.main()
