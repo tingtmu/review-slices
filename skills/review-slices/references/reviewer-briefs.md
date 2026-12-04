@@ -145,6 +145,8 @@ Report each requirement the change misses or gets wrong (Fix or Blocker), anythi
 ask for (Fix if it changes behaviour, else Nit), each requirement nobody can check from the change
 (say what shown output would prove it), and up to three ambiguous requirements the change resolved silently, the
 ones a user would most likely decide differently (name each).
+Where the change must keep existing behaviour (a port, refactor or migration), report whether it was compared
+with that behaviour itself, not only with tests written or edited alongside it (Fix if not, naming the comparison).
 A defect the spec itself mandates keeps the tag it would get anyway (a security one stays a Blocker) and adds the
 label `spec-mandated`: the author asks the user.
 <the rules every brief carries>
